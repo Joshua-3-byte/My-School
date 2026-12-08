@@ -8,8 +8,8 @@ export const generateToken = (userId, res) => {
 
   res.cookie('jwt', token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    secure: true, // Must be true for SameSite=None
+    sameSite: 'none', // Allows cross-site cookies
     maxAge: 30 * 24 * 60 * 60 * 1000,
     path: '/'
   })

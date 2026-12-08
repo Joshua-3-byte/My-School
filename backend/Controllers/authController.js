@@ -374,8 +374,8 @@ export async function logoutUser(req, res) {
       httpOnly: true,
       expires: new Date(0),
       path: "/",
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
+      sameSite: "none", // Changed from "strict"
+      secure: true,     // Changed to always true
     })
     res.json({ message: "Logged out successfully" })
   } catch (error) {
