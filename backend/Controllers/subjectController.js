@@ -31,7 +31,7 @@ export async function createSubject(req, res) {
   }
 }
 
-// GET ALL SUBJECT                                                                                                         BJECTS
+// GET ALL SUBJECTS (Now scoped for teachers)
 export async function getAllSubjects(req, res) {
   try {
     const page = parseInt(req.query.page) || 1
@@ -44,6 +44,11 @@ export async function getAllSubjects(req, res) {
         { name: { $regex: search, $options: "i" } },
         { code: { $regex: search, $options: "i" } },
       ]
+    }
+
+    // --- NEW LOGIC: If teacher, only show subjects they are assigned to ---
+    if (req.user && req.user.role === "teacher") {
+      query.teacher = req.user._id
     }
 
     const [total, subjects] = await Promise.all([

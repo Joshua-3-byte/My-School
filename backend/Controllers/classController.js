@@ -34,7 +34,7 @@ export async function createClass(req, res) {
   }
 }
 
-// ALL CLASSES
+// ALL CLASSES (Now scoped for teachers)
 export async function getAllClasses(req, res) {
   try {
     const page = parseInt(req.query.page) || 1
@@ -44,6 +44,11 @@ export async function getAllClasses(req, res) {
     const query = {}
     if (search) {
       query.name = { $regex: search, $options: "i" }
+    }
+
+    // --- NEW LOGIC: If teacher, only show their classes ---
+    if (req.user && req.user.role === "teacher") {
+      query.classTeacher = req.user._id
     }
 
     const [total, classes] = await Promise.all([
@@ -76,7 +81,6 @@ export async function updateClass(req, res) {
     const classId = req.params.id
     const { name, academicYear } = req.body
 
-    // Only reject if ANOTHER class has the same name in the same academic year
     if (name && academicYear) {
       const conflict = await Class.findOne({
         _id: { $ne: classId },

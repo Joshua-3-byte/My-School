@@ -62,8 +62,8 @@ export default function GenerateExamDialog({ open, onOpenChange, onGenerated }) 
     ;(async () => {
       try {
         const [c, s] = await Promise.all([
-          api.get('/classes', { params: { limit: 100 } }),
-          api.get('/subjects', { params: { limit: 100 } }),
+          api.get('/classes', { params: { limit: 500 } }),
+          api.get('/subjects', { params: { limit: 500 } }),
         ])
         setClasses(c.data.classes || [])
         setSubjects(s.data.subjects || [])
