@@ -10,6 +10,10 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 export default function ExamDetailPage() {
   const { id } = useParams()
@@ -24,6 +28,8 @@ export default function ExamDetailPage() {
   const [hasStarted, setHasStarted] = useState(false)
   const [timeLeft, setTimeLeft] = useState(0)
   const [submitting, setSubmitting] = useState(false)
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false)
+  
   const answersRef = useRef(answers)
 
   useEffect(() => {
@@ -123,8 +129,8 @@ export default function ExamDetailPage() {
   }
 
   const handleManualSubmit = async () => {
-    if (!window.confirm('Are you sure you want to submit? You cannot redo this exam.')) return
     setSubmitting(true)
+    setConfirmSubmitOpen(false)
     try {
       const payload = {
         answers: Object.entries(answers).map(([questionId, answer]) => ({
@@ -132,7 +138,7 @@ export default function ExamDetailPage() {
         })),
       }
       await api.post(`/exams/${id}/submit`, payload)
-      toast.success('Exam submitted')
+      toast.success('Exam submitted successfully')
       navigate('/exams')
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Submit failed')
@@ -276,7 +282,6 @@ export default function ExamDetailPage() {
                           <div className="space-y-1">
                             <p className="font-medium text-green-600 dark:text-green-400">Correct Answer:</p>
                             <p className="bg-green-50 dark:bg-green-900/20 p-2 rounded border border-green-200 dark:border-green-800">
-                              {/* We pull the correct answer from the submission (populated by backend) OR the question itself */}
                               {studentAns?.correctAnswer || q.correctAnswer || '—'}
                             </p>
                           </div>
@@ -354,7 +359,7 @@ export default function ExamDetailPage() {
 
   // 4. STUDENT: ACTIVE EXAM
   return (
-    <div className="space-y-6 p-6 max-w-4xl mx-auto pb-24">
+    <div className="space-y-6 p-6 max-w-4xl mx-auto pb-12">
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b py-3 -mx-6 px-6 flex justify-between items-center shadow-sm">
         <div>
           <h1 className="text-lg font-semibold">{exam.title}</h1>
@@ -403,11 +408,30 @@ export default function ExamDetailPage() {
         })}
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 p-4 border-t bg-background/95 backdrop-blur flex justify-end z-10 md:pl-64">
-        <Button onClick={handleManualSubmit} disabled={submitting} size="lg">
+      {/* Submit Button placed right after the questions */}
+      <div className="flex justify-end pt-6 border-t mt-8">
+        <Button onClick={() => setConfirmSubmitOpen(true)} disabled={submitting} size="lg">
           {submitting ? 'Submitting…' : 'Submit Final Answers'}
         </Button>
       </div>
+
+      {/* Confirmation Dialog */}
+      <AlertDialog open={confirmSubmitOpen} onOpenChange={setConfirmSubmitOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Submit Exam?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to submit? You will not be able to change your answers or redo this exam.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={submitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleManualSubmit} disabled={submitting}>
+              {submitting ? 'Submitting...' : 'Yes, Submit'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
