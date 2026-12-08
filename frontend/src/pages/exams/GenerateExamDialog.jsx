@@ -256,7 +256,11 @@ export default function GenerateExamDialog({ open, onOpenChange, onGenerated }) 
               <div className="space-y-2">
                 <Label>Subject</Label>
                 <Select value={form.watch('subject')} onValueChange={(v) => form.setValue('subject', v)}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select">
+                      {(value) => subjects.find((s) => s._id === value)?.name ?? 'Select'}
+                    </SelectValue>
+                  </SelectTrigger>
                   <SelectContent>
                     {subjects.map((s) => <SelectItem key={s._id} value={s._id}>{s.name}</SelectItem>)}
                   </SelectContent>
@@ -266,7 +270,11 @@ export default function GenerateExamDialog({ open, onOpenChange, onGenerated }) 
               <div className="space-y-2">
                 <Label>Class</Label>
                 <Select value={form.watch('classId')} onValueChange={(v) => form.setValue('classId', v)}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select">
+                      {(value) => classes.find((c) => c._id === value)?.name ?? 'Select'}
+                    </SelectValue>
+                  </SelectTrigger>
                   <SelectContent>
                     {classes.map((c) => <SelectItem key={c._id} value={c._id}>{c.name}</SelectItem>)}
                   </SelectContent>
