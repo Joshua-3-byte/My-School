@@ -1,7 +1,7 @@
+// FIXED: Capital 'M' in Models (matching your screenshot)
 import ActivityLog from "../Models/ActivitiesLog.js";
 
-
-export async function  getAllActivities   (req, res)  {
+export async function getAllActivities(req, res) {
   try {
     const page = Number(req.query.page) || 1;
     const limit = Number(req.query.limit) || 10;
@@ -24,4 +24,4 @@ export async function  getAllActivities   (req, res)  {
   } catch (error) {
     res.status(500).json({ message: "Server Error", error });
   }
-};
+}
