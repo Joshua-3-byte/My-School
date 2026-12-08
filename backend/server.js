@@ -68,7 +68,8 @@ setInterval(async () => {
 }, 5 * 60 * 1000)
 
 connectDB().then(() => {
-  app.listen(PORT, () => {
+  // Added '0.0.0.0' to ensure Render can route traffic to it
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on ${PORT}`)
   })
 })
