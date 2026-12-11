@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { Check, Search } from 'lucide-react'
+import { Check, Search, UserPlus } from 'lucide-react'
 import api from '@/lib/api'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
@@ -98,54 +98,81 @@ export default function SubjectDialog({ open, onOpenChange, subject, onSaved }) 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg p-0 overflow-hidden flex flex-col max-h-[90vh]">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b">
           <DialogTitle>{isEdit ? 'Edit subject' : 'New subject'}</DialogTitle>
           <DialogDescription>
-            Define the subject details and assign faculty members.
+            {isEdit ? 'Update subject details and faculty assignments.' : 'Create a new subject and assign teachers.'}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 pt-2">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
           
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="sub-name" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Name</Label>
-              <Input id="sub-name" placeholder="Mathematics" {...form.register('name')} autoFocus />
-              {form.formState.errors.name && (
-                <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="sub-code" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Code</Label>
-              <Input id="sub-code" placeholder="MATH101" {...form.register('code')} className="font-mono text-sm" />
-              {form.formState.errors.code && (
-                <p className="text-xs text-destructive">{form.formState.errors.code.message}</p>
-              )}
+          {/* Top Section: Subject Details */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold tracking-tight">Subject Information</h3>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="sub-name">Subject name</Label>
+                <Input 
+                  id="sub-name" 
+                  placeholder="e.g. Mathematics" 
+                  {...form.register('name')} 
+                  autoFocus
+                />
+                {form.formState.errors.name && (
+                  <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="sub-code">Code</Label>
+                <Input 
+                  id="sub-code" 
+                  placeholder="e.g. MATH101" 
+                  {...form.register('code')} 
+                  className="font-mono uppercase"
+                />
+                {form.formState.errors.code && (
+                  <p className="text-xs text-destructive">{form.formState.errors.code.message}</p>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="h-px bg-border w-full" />
+
+          {/* Bottom Section: Teachers */}
+          <div className="space-y-4 flex flex-col">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Assign Teachers</Label>
-              <span className="text-xs text-muted-foreground">{selectedTeachers.length} selected</span>
+              <div>
+                <h3 className="text-sm font-semibold tracking-tight">Faculty Assignment</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Select the teachers who instruct this subject.</p>
+              </div>
+              <span className="text-xs font-medium bg-secondary px-2 py-1 rounded-md">
+                {selectedTeachers.length} selected
+              </span>
             </div>
 
-            <div className="rounded-md border shadow-sm">
-              <div className="relative border-b">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <input
-                  placeholder="Filter teachers..."
-                  value={searchTeacher}
-                  onChange={(e) => setSearchTeacher(e.target.value)}
-                  className="w-full bg-transparent px-9 py-2 text-sm outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-              <div className="max-h-[160px] overflow-y-auto p-1">
-                {filteredTeachers.length === 0 ? (
-                  <p className="text-xs text-muted-foreground p-3 text-center">No teachers found.</p>
-                ) : (
-                  filteredTeachers.map((t) => {
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name or email..."
+                value={searchTeacher}
+                onChange={(e) => setSearchTeacher(e.target.value)}
+                className="pl-9 bg-background"
+              />
+            </div>
+
+            <div className="max-h-[220px] overflow-y-auto rounded-md border bg-muted/20 p-1">
+              {filteredTeachers.length === 0 ? (
+                <div className="text-center py-6">
+                  <UserPlus className="h-6 w-6 text-muted-foreground mx-auto mb-2 opacity-50" />
+                  <p className="text-sm text-muted-foreground">No teachers found.</p>
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  {filteredTeachers.map((t) => {
                     const isSelected = selectedTeachers.includes(t._id)
                     return (
                       <button
@@ -153,31 +180,48 @@ export default function SubjectDialog({ open, onOpenChange, subject, onSaved }) 
                         type="button"
                         onClick={() => toggleTeacher(t._id)}
                         className={cn(
-                          "w-full flex items-center justify-between px-2 py-1.5 text-sm rounded-sm transition-colors",
-                          isSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted/50"
+                          "w-full flex items-center justify-between p-2.5 rounded-sm text-left transition-colors",
+                          isSelected 
+                            ? "bg-primary/5 text-primary-foreground" 
+                            : "hover:bg-muted/80 text-foreground"
                         )}
                       >
-                        <span className="truncate">{t.name}</span>
-                        {isSelected && <Check className="h-3.5 w-3.5 text-primary shrink-0 ml-2" />}
+                        <div className="flex flex-col min-w-0">
+                          <span className={cn("text-sm font-medium truncate", isSelected && "text-primary")}>
+                            {t.name}
+                          </span>
+                          <span className="text-xs text-muted-foreground truncate">{t.email}</span>
+                        </div>
+                        <div
+                          className={cn(
+                            "h-4 w-4 rounded border flex items-center justify-center shrink-0 ml-3 transition-colors",
+                            isSelected
+                              ? "bg-primary border-primary text-primary-foreground"
+                              : "border-input bg-background"
+                          )}
+                        >
+                          {isSelected && <Check className="h-3 w-3" />}
+                        </div>
                       </button>
                     )
-                  })
-                )}
-              </div>
+                  })}
+                </div>
+              )}
             </div>
           </div>
+        </form>
 
-          <div className="flex items-center justify-between pt-2 border-t mt-4">
-            <div className="space-y-0.5">
-              <Label htmlFor="sub-active" className="text-sm font-medium">Active Status</Label>
-              <p className="text-[13px] text-muted-foreground">Allow this subject to be selected in classes.</p>
-            </div>
+        <DialogFooter className="px-6 py-4 border-t bg-muted/20 flex-row items-center justify-between sm:justify-between">
+          
+          {/* Custom Active Toggle */}
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              id="sub-active"
+              role="switch"
+              aria-checked={form.watch('isActive')}
               onClick={() => form.setValue('isActive', !form.watch('isActive'))}
               className={cn(
-                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 form.watch('isActive') ? "bg-primary" : "bg-input"
               )}
             >
@@ -188,16 +232,19 @@ export default function SubjectDialog({ open, onOpenChange, subject, onSaved }) 
                 )}
               />
             </button>
+            <Label className="text-sm font-medium cursor-pointer" onClick={() => form.setValue('isActive', !form.watch('isActive'))}>
+              Active
+            </Label>
           </div>
-        </form>
 
-        <DialogFooter className="mt-6">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" onClick={form.handleSubmit(onSubmit)} disabled={submitting}>
-            {submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Create'}
-          </Button>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="flex-1 sm:flex-none">
+              Cancel
+            </Button>
+            <Button type="submit" onClick={form.handleSubmit(onSubmit)} disabled={submitting} className="flex-1 sm:flex-none">
+              {submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Create subject'}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
