@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
+import { Check, Search, BookOpen, User, Calendar, Users } from 'lucide-react'
 import api from '@/lib/api'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
@@ -11,10 +12,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 
 const schema = z.object({
   name: z.string().min(1, 'Class name is required'),
@@ -30,6 +31,7 @@ export default function ClassDialog({ open, onOpenChange, cls, onSaved }) {
   const [teachers, setTeachers] = useState([])
   const [subjects, setSubjects] = useState([])
   const [selectedSubjects, setSelectedSubjects] = useState([])
+  const [searchSubject, setSearchSubject] = useState('')
 
   const form = useForm({
     resolver: zodResolver(schema),
@@ -73,6 +75,7 @@ export default function ClassDialog({ open, onOpenChange, cls, onSaved }) {
         ? cls.subjects.map((s) => (typeof s === 'object' ? s._id : s))
         : []
     )
+    setSearchSubject('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, cls?._id])
 
@@ -113,118 +116,182 @@ export default function ClassDialog({ open, onOpenChange, cls, onSaved }) {
   const selectedYear = academicYears.find((y) => y._id === currentYearId)
   const selectedTeacher = teachers.find((t) => t._id === currentTeacherId)
 
+  const filteredSubjects = subjects.filter(
+    (s) =>
+      s.name.toLowerCase().includes(searchSubject.toLowerCase()) ||
+      (s.code && s.code.toLowerCase().includes(searchSubject.toLowerCase()))
+  )
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b">
           <DialogTitle>{isEdit ? 'Edit class' : 'New class'}</DialogTitle>
           <DialogDescription>
-            Assign a class to an academic year and pick the subjects it covers.
+            {isEdit
+              ? 'Update the class details and subjects below.'
+              : 'Set up a new class, assign a teacher, and pick its subjects.'}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="cls-name">Class name</Label>
-            <Input id="cls-name" placeholder="e.g. Grade 1" {...form.register('name')} />
-            {form.formState.errors.name && (
-              <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Academic year</Label>
-            <Select
-              value={currentYearId || ''}
-              onValueChange={(v) => form.setValue('academicYear', v, { shouldValidate: true })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select academic year">
-                  {selectedYear ? selectedYear.name : null}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {academicYears.map((y) => (
-                  <SelectItem key={y._id} value={y._id}>{y.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {form.formState.errors.academicYear && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.academicYear.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Class teacher (optional)</Label>
-            <Select
-              value={currentTeacherId || '__none__'}
-              onValueChange={(v) =>
-                form.setValue('classTeacher', v === '__none__' ? '' : v)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="No teacher assigned">
-                  {currentTeacherId === '__none__' || !currentTeacherId
-                    ? '— None —'
-                    : selectedTeacher
-                      ? selectedTeacher.name
-                      : null}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">— None —</SelectItem>
-                {teachers.map((t) => (
-                  <SelectItem key={t._id} value={t._id}>{t.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="cls-capacity">Capacity</Label>
-            <Input id="cls-capacity" type="number" min="1" {...form.register('capacity')} />
-            {form.formState.errors.capacity && (
-              <p className="text-sm text-destructive">{form.formState.errors.capacity.message}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Subjects taught in this class</Label>
-            <div className="max-h-56 overflow-y-auto rounded-md border p-2 space-y-1">
-              {subjects.length === 0 ? (
-                <p className="text-sm text-muted-foreground p-2">No subjects found</p>
-              ) : (
-                subjects.map((s) => (
-                  <label
-                    key={s._id}
-                    className="flex items-center gap-2 text-sm p-1.5 rounded hover:bg-accent cursor-pointer"
-                  >
-                    <Checkbox
-                      checked={selectedSubjects.includes(s._id)}
-                      onCheckedChange={() => toggleSubject(s._id)}
-                    />
-                    <span>{s.name}</span>
-                    <span className="text-xs text-muted-foreground ml-auto">{s.code}</span>
-                  </label>
-                ))
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="flex-1 overflow-y-auto px-6 py-4 space-y-6"
+        >
+          {/* Class Information Section */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold tracking-tight">Class Information</h3>
+            
+            <div className="space-y-2">
+              <Label htmlFor="cls-name">Class name</Label>
+              <Input
+                id="cls-name"
+                placeholder="e.g. Grade 1"
+                {...form.register('name')}
+                autoFocus
+              />
+              {form.formState.errors.name && (
+                <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
-              Selected: {selectedSubjects.length}. Pick at least 2 subjects for AI timetable generation.
-            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Academic year</Label>
+                <Select
+                  value={currentYearId || ''}
+                  onValueChange={(v) => form.setValue('academicYear', v, { shouldValidate: true })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select academic year">
+                      {selectedYear ? selectedYear.name : null}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {academicYears.map((y) => (
+                      <SelectItem key={y._id} value={y._id}>{y.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {form.formState.errors.academicYear && (
+                  <p className="text-sm text-destructive">
+                    {form.formState.errors.academicYear.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="cls-capacity">Capacity</Label>
+                <Input id="cls-capacity" type="number" min="1" {...form.register('capacity')} />
+                {form.formState.errors.capacity && (
+                  <p className="text-sm text-destructive">{form.formState.errors.capacity.message}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Class teacher (optional)</Label>
+              <Select
+                value={currentTeacherId || '__none__'}
+                onValueChange={(v) =>
+                  form.setValue('classTeacher', v === '__none__' ? '' : v)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="No teacher assigned">
+                    {currentTeacherId === '__none__' || !currentTeacherId
+                      ? '— None —'
+                      : selectedTeacher
+                        ? selectedTeacher.name
+                        : null}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">— None —</SelectItem>
+                  {teachers.map((t) => (
+                    <SelectItem key={t._id} value={t._id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Create'}
-            </Button>
-          </DialogFooter>
+          <div className="h-px bg-border w-full" />
+
+          {/* Subjects Section */}
+          <div className="space-y-4 flex flex-col">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold tracking-tight">Subjects</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Select the subjects taught in this class.
+                </p>
+              </div>
+              <span className="text-xs font-medium bg-secondary px-2 py-1 rounded-md">
+                {selectedSubjects.length} selected
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search subjects by name or code..."
+                value={searchSubject}
+                onChange={(e) => setSearchSubject(e.target.value)}
+                className="pl-9 bg-background"
+              />
+            </div>
+
+            <div className="max-h-[240px] overflow-y-auto rounded-md border bg-muted/30 p-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {filteredSubjects.length === 0 ? (
+                <p className="text-sm text-muted-foreground p-4 col-span-full text-center">
+                  No subjects found.
+                </p>
+              ) : (
+                filteredSubjects.map((s) => {
+                  const isSelected = selectedSubjects.includes(s._id)
+                  return (
+                    <button
+                      key={s._id}
+                      type="button"
+                      onClick={() => toggleSubject(s._id)}
+                      className={cn(
+                        "flex items-center justify-between p-2.5 rounded-md border text-left transition-all",
+                        isSelected
+                          ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
+                          : "bg-background border-transparent hover:border-border hover:bg-accent"
+                      )}
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium">{s.name}</span>
+                        {s.code && <span className="text-xs text-muted-foreground">{s.code}</span>}
+                      </div>
+                      <div
+                        className={cn(
+                          "h-5 w-5 rounded border flex items-center justify-center transition-colors",
+                          isSelected
+                            ? "bg-primary border-primary text-primary-foreground"
+                            : "border-input bg-background"
+                        )}
+                      >
+                        {isSelected && <Check className="h-3 w-3" />}
+                      </div>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
         </form>
+
+        <DialogFooter className="px-6 py-4 border-t bg-muted/20">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" onClick={form.handleSubmit(onSubmit)} disabled={submitting}>
+            {submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Create class'}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
