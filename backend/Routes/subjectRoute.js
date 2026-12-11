@@ -5,6 +5,7 @@ import {
   getAllSubjects,
   updateSubject,
   deleteSubject,
+  deleteAllSubjects,
 } from "../Controllers/subjectController.js";
 
 const router = express.Router()
@@ -12,6 +13,9 @@ const router = express.Router()
 router.post('/create', protect, authorize('admin'), createSubject)
 
 router.get('/', protect, authorize('admin', 'teacher'), getAllSubjects)
+
+// MUST stay above /delete/:id
+router.delete('/delete-all', protect, authorize('admin'), deleteAllSubjects)
 
 router.delete('/delete/:id', protect, authorize('admin'), deleteSubject)
 

@@ -31,7 +31,7 @@ export async function createSubject(req, res) {
   }
 }
 
-// GET ALL SUBJECTS (Now scoped for teachers)
+// GET ALL SUBJECTS
 export async function getAllSubjects(req, res) {
   try {
     const page = parseInt(req.query.page) || 1
@@ -46,7 +46,6 @@ export async function getAllSubjects(req, res) {
       ]
     }
 
-    // --- NEW LOGIC: If teacher, only show subjects they are assigned to ---
     if (req.user && req.user.role === "teacher") {
       query.teacher = req.user._id
     }
@@ -125,5 +124,24 @@ export async function deleteSubject(req, res) {
     res.json({ message: "Subject deleted successfully" })
   } catch (error) {
     res.status(500).json({ message: "Server Error", error })
+  }
+}
+
+// DELETE ALL SUBJECTS
+export async function deleteAllSubjects(req, res) {
+  try {
+    const { deletedCount } = await Subject.deleteMany({})
+
+    if (req.user) {
+      await logActivity({
+        userId: req.user._id,
+        action: "Deleted all subjects",
+        details: `${deletedCount} subject(s) removed`,
+      })
+    }
+
+    res.json({ message: "All subjects removed", deletedCount })
+  } catch (error) {
+    res.status(500).json({ message: error.message })
   }
 }
