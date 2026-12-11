@@ -3,6 +3,7 @@ import { protect, authorize } from "../middleware/auth.js";
 import {
   createSubject,
   getAllSubjects,
+  getSubjectById,
   updateSubject,
   deleteSubject,
   deleteAllSubjects,
@@ -13,6 +14,9 @@ const router = express.Router()
 router.post('/create', protect, authorize('admin'), createSubject)
 
 router.get('/', protect, authorize('admin', 'teacher'), getAllSubjects)
+
+// Get single subject
+router.get('/:id', protect, authorize('admin', 'teacher'), getSubjectById)
 
 // MUST stay above /delete/:id
 router.delete('/delete-all', protect, authorize('admin'), deleteAllSubjects)

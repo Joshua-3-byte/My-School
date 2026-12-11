@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Search, MoreHorizontal, Pencil, Trash2, ShieldAlert } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { Plus, Search, Trash2, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import PageHeader from '@/components/shared/PageHeader'
@@ -12,10 +13,6 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
-  DropdownMenuItem, DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
-import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
@@ -23,15 +20,14 @@ import {
 const PAGE_SIZE = 10
 
 export default function SubjectsPage() {
+  const navigate = useNavigate()
   const [subjects, setSubjects] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 })
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
   
-  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteAllOpen, setDeleteAllOpen] = useState(false)
   const [deletingAll, setDeletingAll] = useState(false)
 
@@ -57,19 +53,6 @@ export default function SubjectsPage() {
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
-
-  const handleDelete = async () => {
-    if (!deleteTarget) return
-    try {
-      await api.delete(`/subjects/delete/${deleteTarget._id}`)
-      toast.success('Subject deleted')
-      setDeleteTarget(null)
-      fetchSubjects()
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Delete failed')
-      setDeleteTarget(null)
-    }
-  }
 
   const handleDeleteAll = async () => {
     setDeletingAll(true)
@@ -104,7 +87,7 @@ export default function SubjectsPage() {
                 <Trash2 className="h-4 w-4" />
               </Button>
             )}
-            <Button onClick={() => { setEditing(null); setDialogOpen(true) }}>
+            <Button onClick={() => setDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" /> New subject
             </Button>
           </div>
@@ -128,7 +111,6 @@ export default function SubjectsPage() {
               <TableHead className="w-[40%]">Subject</TableHead>
               <TableHead>Assigned Teachers</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="w-[50px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -143,18 +125,21 @@ export default function SubjectsPage() {
                   </TableCell>
                   <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                  <TableCell></TableCell>
                 </TableRow>
               ))
             ) : subjects.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                <TableCell colSpan={3} className="h-32 text-center text-muted-foreground">
                   No subjects found.
                 </TableCell>
               </TableRow>
             ) : (
               subjects.map((s) => (
-                <TableRow key={s._id} className="group">
+                <TableRow 
+                  key={s._id} 
+                  className="cursor-pointer group hover:bg-muted/50 transition-colors"
+                  onClick={() => navigate(`/subjects/${s._id}`)}
+                >
                   <TableCell>
                     <div className="flex flex-col">
                       <span className="font-medium text-foreground">{s.name}</span>
@@ -175,36 +160,9 @@ export default function SubjectsPage() {
                     )}
                   </TableCell>
                   <TableCell>
-                    {s.isActive ? (
-                      <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Active
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-                        <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" /> Inactive
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem onClick={() => { setEditing(s); setDialogOpen(true) }}>
-                          <Pencil className="h-4 w-4 mr-2" /> Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                          onClick={() => setDeleteTarget(s)}
-                        >
-                          <Trash2 className="h-4 w-4 mr-2" /> Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <Badge variant={s.isActive ? "outline" : "secondary"} className="font-normal text-xs">
+                      {s.isActive ? "Active" : "Inactive"}
+                    </Badge>
                   </TableCell>
                 </TableRow>
               ))
@@ -221,22 +179,7 @@ export default function SubjectsPage() {
         </div>
       </div>
 
-      <SubjectDialog open={dialogOpen} onOpenChange={setDialogOpen} subject={editing} onSaved={fetchSubjects} />
-
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete subject?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete <strong>{deleteTarget?.name}</strong> and remove it from all associated classes.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <SubjectDialog open={dialogOpen} onOpenChange={setDialogOpen} subject={null} onSaved={fetchSubjects} />
 
       <AlertDialog open={deleteAllOpen} onOpenChange={setDeleteAllOpen}>
         <AlertDialogContent>

@@ -73,6 +73,33 @@ export async function getAllSubjects(req, res) {
   }
 }
 
+// GET SINGLE SUBJECT
+export async function getSubjectById(req, res) {
+  try {
+    const subject = await Subject.findById(req.params.id)
+      .populate("teacher", "name email")
+      .lean()
+
+    if (!subject) {
+      return res.status(404).json({ message: "Subject not found" })
+    }
+
+    // Scope for teachers: they can only view subjects they teach
+    if (req.user && req.user.role === "teacher") {
+      const isAssigned = subject.teacher.some(
+        (t) => String(t._id) === String(req.user._id)
+      )
+      if (!isAssigned) {
+        return res.status(403).json({ message: "Not authorized for this subject" })
+      }
+    }
+
+    res.json(subject)
+  } catch (error) {
+    res.status(500).json({ message: "Server Error", error })
+  }
+}
+
 // UPDATE SUBJECT
 export async function updateSubject(req, res) {
   try {
