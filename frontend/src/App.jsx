@@ -6,6 +6,7 @@ import ProtectedRoute from '@/components/auth/ProtectedRoute'
 import NotFound from '@/pages/NotFound'
 import AcademicYearsPage from '@/pages/academic-years/AcademicYearsPage'
 import ClassesPage from '@/pages/classes/ClassesPage'
+import ClassDetailPage from '@/pages/classes/ClassDetailPage'
 import SubjectsPage from '@/pages/subjects/SubjectsPage'
 import UsersPage from '@/pages/users/UsersPage'
 import ExamsPage from '@/pages/exams/ExamsPage'
@@ -29,6 +30,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/academic-years" element={<AcademicYearsPage />} />
           <Route path="/classes" element={<ClassesPage />} />
+          <Route path="/classes/:id" element={<ClassDetailPage />} />
           <Route path="/subjects" element={<SubjectsPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/exams" element={<ExamsPage />} />

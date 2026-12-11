@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Search, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Plus, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import PageHeader from '@/components/shared/PageHeader'
@@ -11,10 +12,6 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
-  DropdownMenuItem, DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
-import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
@@ -22,14 +19,15 @@ import {
 const PAGE_SIZE = 10
 
 export default function ClassesPage() {
+  const navigate = useNavigate()
   const [classes, setClasses] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 })
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false)
+  const [deletingAll, setDeletingAll] = useState(false)
 
   const fetchClasses = useCallback(async () => {
     setLoading(true)
@@ -54,16 +52,18 @@ export default function ClassesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return
+  const handleDeleteAll = async () => {
+    setDeletingAll(true)
     try {
-      await api.delete(`/classes/delete/${deleteTarget._id}`)
-      toast.success('Class deleted')
-      setDeleteTarget(null)
+      const { data } = await api.delete('/classes/delete-all')
+      toast.success(data.message || 'All classes removed')
+      setDeleteAllOpen(false)
+      setPage(1)
       fetchClasses()
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Delete failed')
-      setDeleteTarget(null)
+    } finally {
+      setDeletingAll(false)
     }
   }
 
@@ -73,9 +73,18 @@ export default function ClassesPage() {
         title="Classes"
         description="Manage classes for each academic year."
         action={
-          <Button onClick={() => { setEditing(null); setDialogOpen(true) }}>
-            <Plus className="h-4 w-4 mr-2" /> New class
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteAllOpen(true)}
+              disabled={pagination.total === 0}
+            >
+              <Trash2 className="h-4 w-4 mr-2" /> Delete all
+            </Button>
+            <Button onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" /> New class
+            </Button>
+          </div>
         }
       />
 
@@ -97,7 +106,6 @@ export default function ClassesPage() {
               <TableHead>Academic Year</TableHead>
               <TableHead>Class Teacher</TableHead>
               <TableHead>Capacity</TableHead>
-              <TableHead className="w-12"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -108,45 +116,25 @@ export default function ClassesPage() {
                   <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-10" /></TableCell>
-                  <TableCell></TableCell>
                 </TableRow>
               ))
             ) : classes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                   No classes yet.
                 </TableCell>
               </TableRow>
             ) : (
               classes.map((c) => (
-                <TableRow key={c._id}>
+                <TableRow
+                  key={c._id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(`/classes/${c._id}`)}
+                >
                   <TableCell className="font-medium">{c.name}</TableCell>
                   <TableCell>{c.academicYear?.name || '—'}</TableCell>
                   <TableCell>{c.classTeacher?.name || '—'}</TableCell>
                   <TableCell>{c.capacity}</TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        }
-                      />
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => { setEditing(c); setDialogOpen(true) }}>
-                          <Pencil className="h-4 w-4 mr-2" /> Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => setDeleteTarget(c)}
-                        >
-                          <Trash2 className="h-4 w-4 mr-2" /> Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
                 </TableRow>
               ))
             )}
@@ -162,19 +150,27 @@ export default function ClassesPage() {
         </div>
       </div>
 
-      <ClassDialog open={dialogOpen} onOpenChange={setDialogOpen} cls={editing} onSaved={fetchClasses} />
+      <ClassDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        cls={null}
+        onSaved={fetchClasses}
+      />
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+      <AlertDialog open={deleteAllOpen} onOpenChange={setDeleteAllOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete class?</AlertDialogTitle>
+            <AlertDialogTitle>Delete all classes?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete <strong>{deleteTarget?.name}</strong>.
+              This will permanently delete <strong>{pagination.total}</strong> class(es)
+              and cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+            <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteAll} disabled={deletingAll}>
+              {deletingAll ? 'Deleting…' : 'Delete all'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

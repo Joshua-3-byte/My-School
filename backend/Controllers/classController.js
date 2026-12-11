@@ -34,7 +34,7 @@ export async function createClass(req, res) {
   }
 }
 
-// ALL CLASSES (Now scoped for teachers)
+// ALL CLASSES (scoped for teachers)
 export async function getAllClasses(req, res) {
   try {
     const page = parseInt(req.query.page) || 1
@@ -46,7 +46,6 @@ export async function getAllClasses(req, res) {
       query.name = { $regex: search, $options: "i" }
     }
 
-    // --- NEW LOGIC: If teacher, only show their classes ---
     if (req.user && req.user.role === "teacher") {
       query.classTeacher = req.user._id
     }
@@ -70,6 +69,33 @@ export async function getAllClasses(req, res) {
         pages: Math.ceil(total / limit),
       },
     })
+  } catch (error) {
+    res.status(500).json({ message: "Server Error", error })
+  }
+}
+
+// GET ONE CLASS (detail page)
+export async function getClassById(req, res) {
+  try {
+    const cls = await Class.findById(req.params.id)
+      .populate("academicYear", "name")
+      .populate("classTeacher", "name email")
+      .populate("subjects", "name code")
+      .populate("students", "name email")
+
+    if (!cls) {
+      return res.status(404).json({ message: "Class not found" })
+    }
+
+    if (
+      req.user &&
+      req.user.role === "teacher" &&
+      String(cls.classTeacher?._id) !== String(req.user._id)
+    ) {
+      return res.status(403).json({ message: "Not authorized for this class" })
+    }
+
+    res.json(cls)
   } catch (error) {
     res.status(500).json({ message: "Server Error", error })
   }
@@ -132,6 +158,25 @@ export async function deleteClass(req, res) {
     }
 
     res.json({ message: "Class removed" })
+  } catch (error) {
+    res.status(500).json({ message: error.message })
+  }
+}
+
+// DELETE ALL CLASSES
+export async function deleteAllClasses(req, res) {
+  try {
+    const { deletedCount } = await Class.deleteMany({})
+
+    if (req.user) {
+      await logActivity({
+        userId: req.user._id,
+        action: "Deleted all classes",
+        details: `${deletedCount} class(es) removed`,
+      })
+    }
+
+    res.json({ message: "All classes removed", deletedCount })
   } catch (error) {
     res.status(500).json({ message: error.message })
   }
