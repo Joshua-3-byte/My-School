@@ -76,17 +76,13 @@ export default function SubjectsPage() {
         description="Manage the curriculum and teacher assignments."
         action={
           <div className="flex items-center gap-2">
-            {pagination.total > 0 && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                onClick={() => setDeleteAllOpen(true)}
-                title="Delete all subjects"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              onClick={() => setDeleteAllOpen(true)}
+              disabled={pagination.total === 0}
+            >
+              <Trash2 className="h-4 w-4 mr-2" /> Delete all
+            </Button>
             <Button onClick={() => setDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" /> New subject
             </Button>
