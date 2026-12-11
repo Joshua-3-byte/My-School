@@ -2,7 +2,7 @@ import express from "express";
 import {
   deleteUser, getUserProfile, getUsers, loginUser, logoutUser,
   registerUser, updateUser, bulkRegisterUsers, deleteAllUsers, getUserById
-} from "../Controllers/userController.js"; // Note: your import path might differ based on file name (userController.js vs authController.js)
+} from "../Controllers/authController.js"; // Change if your file is named userController.js
 import { protect, authorize } from "../middleware/auth.js";
 
 const router = express.Router()
