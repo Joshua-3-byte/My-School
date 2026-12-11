@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  Plus, Search, MoreHorizontal, Pencil, Trash2, Upload, Users as UsersIcon,
-} from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { Plus, Search, Upload, Users as UsersIcon, Trash2, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { getInitials } from '@/lib/format'
@@ -9,22 +8,13 @@ import { useAuth } from '@/context/AuthContext'
 import PageHeader from '@/components/shared/PageHeader'
 import UserDialog from './UserDialog'
 import ImportUsersDialog from './ImportUsersDialog'
-import UserDetailSheet from '@/components/users/UserDetailSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
-import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
-  DropdownMenuItem, DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -33,6 +23,7 @@ import {
 const PAGE_SIZE = 10
 
 export default function UsersPage() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
 
@@ -45,24 +36,19 @@ export default function UsersPage() {
   const [classFilter, setClassFilter] = useState('all')
   const [classes, setClasses] = useState([])
   const [page, setPage] = useState(1)
+  
   const [dialogOpen, setDialogOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false)
+  const [deletingAll, setDeletingAll] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
-  const [detailOpen, setDetailOpen] = useState(false)
-  const [detailUser, setDetailUser] = useState(null)
-
-  // Load class list once (only needed when viewing students)
   useEffect(() => {
     ;(async () => {
       try {
         const { data } = await api.get('/classes', { params: { limit: 100 } })
         setClasses(data.classes || [])
-      } catch {
-        // teacher without permission — ignore
-      }
+      } catch {}
     })()
   }, [])
 
@@ -97,33 +83,19 @@ export default function UsersPage() {
     return () => clearTimeout(t)
   }, [search])
 
-  const handleRoleChange = (v) => {
-    setRoleFilter(v)
-    setClassFilter('all')
-    setPage(1)
-  }
-
-  const handleClassChange = (v) => {
-    setClassFilter(v)
-    setPage(1)
-  }
-
-  const handleDelete = async () => {
-    if (!deleteTarget) return
+  const handleDeleteAll = async () => {
+    setDeletingAll(true)
     try {
-      await api.delete(`/auth/delete/${deleteTarget._id}`)
-      toast.success('User deleted')
-      setDeleteTarget(null)
+      const { data } = await api.delete('/auth/delete-all')
+      toast.success(data.message || 'All users removed')
+      setDeleteAllOpen(false)
+      setPage(1)
       setReloadKey((k) => k + 1)
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Delete failed')
-      setDeleteTarget(null)
+    } finally {
+      setDeletingAll(false)
     }
-  }
-
-  const openDetail = (u) => {
-    setDetailUser(u)
-    setDetailOpen(true)
   }
 
   const isStudent = roleFilter === 'student'
@@ -135,11 +107,18 @@ export default function UsersPage() {
         description="Manage admins, teachers, students, and parents."
         action={
           isAdmin && (
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setDeleteAllOpen(true)}
+                disabled={pagination.total <= 1}
+              >
+                <Trash2 className="h-4 w-4 mr-2" /> Delete all
+              </Button>
               <Button variant="outline" onClick={() => setImportOpen(true)}>
                 <Upload className="h-4 w-4 mr-2" /> Import Excel
               </Button>
-              <Button onClick={() => { setEditing(null); setDialogOpen(true) }}>
+              <Button onClick={() => setDialogOpen(true)}>
                 <Plus className="h-4 w-4 mr-2" /> New user
               </Button>
             </div>
@@ -157,7 +136,7 @@ export default function UsersPage() {
             className="pl-9"
           />
         </div>
-        <Select value={roleFilter} onValueChange={handleRoleChange}>
+        <Select value={roleFilter} onValueChange={(v) => { setRoleFilter(v); setClassFilter('all'); setPage(1); }}>
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All roles</SelectItem>
@@ -169,14 +148,10 @@ export default function UsersPage() {
         </Select>
 
         {isStudent && (
-          <Select value={classFilter} onValueChange={handleClassChange}>
+          <Select value={classFilter} onValueChange={(v) => { setClassFilter(v); setPage(1); }}>
             <SelectTrigger className="w-44">
               <SelectValue placeholder="Filter by class">
-                {(value) =>
-                  value === 'all'
-                    ? 'All classes'
-                    : classes.find((c) => c._id === value)?.name ?? 'Filter by class'
-                }
+                {(value) => value === 'all' ? 'All classes' : classes.find((c) => c._id === value)?.name ?? 'Filter by class'}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -199,7 +174,6 @@ export default function UsersPage() {
               <TableHead>Class</TableHead>
               <TableHead>Linked</TableHead>
               <TableHead>Status</TableHead>
-              {isAdmin && <TableHead className="w-12"></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -212,40 +186,36 @@ export default function UsersPage() {
                   <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                  {isAdmin && <TableCell></TableCell>}
                 </TableRow>
               ))
             ) : users.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={isAdmin ? 7 : 6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   No users found.
                 </TableCell>
               </TableRow>
             ) : (
               users.map((u) => {
-                const className =
-                  typeof u.studentClass === 'object'
-                    ? u.studentClass?.name
-                    : null
+                const className = typeof u.studentClass === 'object' ? u.studentClass?.name : null
                 return (
                   <TableRow
                     key={u._id}
-                    onClick={() => openDetail(u)}
-                    className="cursor-pointer hover:bg-accent/50"
+                    onClick={() => navigate(`/users/${u._id}`)}
+                    className="cursor-pointer group hover:bg-muted/50 transition-colors"
                   >
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Avatar className="h-8 w-8">
                           <AvatarFallback>{getInitials(u.name)}</AvatarFallback>
                         </Avatar>
-                        <span className="font-medium">{u.name}</span>
+                        <span className="font-medium text-foreground">{u.name}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{u.email}</TableCell>
-                    <TableCell><Badge variant="outline" className="capitalize">{u.role}</Badge></TableCell>
+                    <TableCell><Badge variant="outline" className="capitalize font-normal">{u.role}</Badge></TableCell>
                     <TableCell>
                       {u.role === 'student' && className ? (
-                        <Badge variant="secondary">{className}</Badge>
+                        <Badge variant="secondary" className="font-normal">{className}</Badge>
                       ) : (
                         <span className="text-muted-foreground text-xs">—</span>
                       )}
@@ -273,33 +243,10 @@ export default function UsersPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      {u.isActive ? <Badge>Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
+                      <Badge variant={u.isActive ? "outline" : "secondary"} className="font-normal text-xs">
+                        {u.isActive ? "Active" : "Inactive"}
+                      </Badge>
                     </TableCell>
-                    {isAdmin && (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            }
-                          />
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => { setEditing(u); setDialogOpen(true) }}>
-                              <Pencil className="h-4 w-4 mr-2" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onClick={() => setDeleteTarget(u)}
-                            >
-                              <Trash2 className="h-4 w-4 mr-2" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    )}
                   </TableRow>
                 )
               })
@@ -320,7 +267,7 @@ export default function UsersPage() {
         <UserDialog
           open={dialogOpen}
           onOpenChange={setDialogOpen}
-          user={editing}
+          user={null}
           onSaved={() => setReloadKey((k) => k + 1)}
         />
       )}
@@ -333,23 +280,21 @@ export default function UsersPage() {
         />
       )}
 
-      <UserDetailSheet
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        initialUser={detailUser}
-      />
-
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+      <AlertDialog open={deleteAllOpen} onOpenChange={setDeleteAllOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete user?</AlertDialogTitle>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <ShieldAlert className="h-5 w-5" /> Delete all users?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete <strong>{deleteTarget?.name}</strong>'s account.
+              This will permanently delete all other users in the database (excluding your own admin account). This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+            <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteAll} disabled={deletingAll} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deletingAll ? 'Deleting…' : 'Delete all'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

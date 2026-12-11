@@ -70,8 +70,6 @@ export async function bulkRegisterUsers(req, res) {
     const SubjectModel = (await import('../Models/Subject.js')).default
     
     const allClasses = await ClassModel.find().select('name').lean()
-    
-    // 1. Fetch all subjects ONCE before the loop to save database calls
     const allSubjects = await SubjectModel.find().lean()
 
     const resolveClass = (input) => {
@@ -95,13 +93,8 @@ export async function bulkRegisterUsers(req, res) {
       return contains ? { id: contains._id } : { error: `Class not found: ${str}` }
     }
 
-    const results = {
-      success: [],
-      failed: [],
-      total: users.length,
-    }
+    const results = { success: [], failed: [], total: users.length }
 
-    // Normalize all rows first
     const normalized = users.map((row) => ({
       name: String(row.name || '').trim(),
       email: String(row.email || '').trim().toLowerCase(),
@@ -113,7 +106,6 @@ export async function bulkRegisterUsers(req, res) {
       parentEmail: row.parentEmail ? String(row.parentEmail).trim().toLowerCase() : '',
     }))
 
-    // TWO-PASS: parents first, then everyone else
     const orderedRows = [
       ...normalized.filter((r) => r.role === 'parent'),
       ...normalized.filter((r) => r.role !== 'parent'),
@@ -151,10 +143,7 @@ export async function bulkRegisterUsers(req, res) {
 
         let parentId = null
         if (role === 'student' && parentEmail) {
-          const parentUser = await User.findOne({
-            email: parentEmail,
-            role: 'parent',
-          })
+          const parentUser = await User.findOne({ email: parentEmail, role: 'parent' })
           if (!parentUser) {
             results.failed.push({ email, reason: `Parent not linked: ${parentEmail}. Not found.` })
             continue
@@ -164,36 +153,29 @@ export async function bulkRegisterUsers(req, res) {
 
         const hashedPassword = await bcrypt.hash(password, 10)
         
-        // Create the user FIRST (without subjects)
         const created = await User.create({
           name,
           email,
           password: hashedPassword,
           role,
           studentClass: studentClassId,
-          teacherSubject: [], // Empty for now
+          teacherSubject: [],
           isActive: isActive,
           parent: parentId,
         })
 
-        // LINK THE SUBJECTS (PASS 2 for teachers)
         if (role === 'teacher' && teacherSubjects) {
           const subjectNames = teacherSubjects.split(',').map(s => s.trim()).filter(Boolean)
           const linkedSubjectIds = []
 
           for (const subName of subjectNames) {
-            // 2. Find the subject in plain JavaScript (Bulletproof matching)
             const subjectDoc = allSubjects.find(s => 
               s.name.toLowerCase() === subName.toLowerCase() || 
               s.code.toLowerCase() === subName.toLowerCase()
             )
 
-            console.log(`🔍 MATCHING "${subName}" -> ${subjectDoc ? 'FOUND: ' + subjectDoc.name : 'NULL'}`);
-
             if (subjectDoc) {
               linkedSubjectIds.push(subjectDoc._id)
-              
-              // 3. Add the teacher to the Subject's `teacher` array
               await SubjectModel.updateOne(
                 { _id: subjectDoc._id },
                 { $addToSet: { teacher: created._id } }
@@ -201,7 +183,6 @@ export async function bulkRegisterUsers(req, res) {
             }
           }
 
-          // Save the linked subjects to the teacher
           if (linkedSubjectIds.length > 0) {
             created.teacherSubject = linkedSubjectIds
             await created.save()
@@ -346,6 +327,46 @@ export async function deleteUser(req, res) {
   }
 }
 
+// DELETE ALL USERS (excluding current admin)
+export async function deleteAllUsers(req, res) {
+  try {
+    const { deletedCount } = await User.deleteMany({ _id: { $ne: req.user._id } })
+
+    if (req.user) {
+      await logActivity({
+        userId: req.user._id.toString(),
+        action: "Deleted all users",
+        details: `${deletedCount} user(s) removed`,
+      })
+    }
+
+    res.json({ message: "All other users removed", deletedCount })
+  } catch (error) {
+    res.status(500).json({ message: "Server Error", error })
+  }
+}
+
+// GET SINGLE USER
+export async function getUserById(req, res) {
+  try {
+    const user = await User.findById(req.params.id)
+      .select("-password")
+      .populate("parent", "name email")
+      .populate("studentClass", "name")
+      .populate("children", "name email studentClass")
+      .populate("teacherSubject", "name code")
+      .lean()
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" })
+    }
+
+    res.json(user)
+  } catch (error) {
+    res.status(500).json({ message: "Server Error", error })
+  }
+}
+
 // USER PROFILE
 export async function getUserProfile(req, res) {
   try {
@@ -374,8 +395,8 @@ export async function logoutUser(req, res) {
       httpOnly: true,
       expires: new Date(0),
       path: "/",
-      sameSite: "none", // Changed from "strict"
-      secure: true,     // Changed to always true
+      sameSite: "none",
+      secure: true,
     })
     res.json({ message: "Logged out successfully" })
   } catch (error) {
@@ -396,10 +417,8 @@ export async function getUsers(req, res) {
     const filter = {}
 
     if (role && role !== 'all' && role !== '') filter.role = role
-
     const studentClass = req.query.studentClass
     if (studentClass && studentClass !== 'all') filter.studentClass = studentClass
-
     if (parentId) filter.parent = parentId
 
     if (search) {
@@ -424,12 +443,7 @@ export async function getUsers(req, res) {
 
     res.json({
       users,
-      pagination: {
-        total,
-        page,
-        pages: Math.ceil(total / limit),
-        limit,
-      },
+      pagination: { total, page, pages: Math.ceil(total / limit), limit },
     })
   } catch (error) {
     res.status(500).json({ message: "Server Error", error })

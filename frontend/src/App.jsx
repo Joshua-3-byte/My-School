@@ -8,8 +8,9 @@ import AcademicYearsPage from '@/pages/academic-years/AcademicYearsPage'
 import ClassesPage from '@/pages/classes/ClassesPage'
 import ClassDetailPage from '@/pages/classes/ClassDetailPage'
 import SubjectsPage from '@/pages/subjects/SubjectsPage'
-import SubjectDetailPage from '@/pages/subjects/SubjectDetailPage' // Make sure this is here
+import SubjectDetailPage from '@/pages/subjects/SubjectDetailPage'
 import UsersPage from '@/pages/users/UsersPage'
+import UserDetailPage from '@/pages/users/UserDetailPage' // NEW
 import ExamsPage from '@/pages/exams/ExamsPage'
 import ExamDetailPage from '@/pages/exams/ExamDetailPage'
 import TimetablePage from '@/pages/timetable/TimetablePage'
@@ -38,6 +39,8 @@ function App() {
           <Route path="/subjects/:id" element={<SubjectDetailPage />} />
           
           <Route path="/users" element={<UsersPage />} />
+          <Route path="/users/:id" element={<UserDetailPage />} /> {/* NEW */}
+          
           <Route path="/exams" element={<ExamsPage />} />
           <Route path="/exams/:id" element={<ExamDetailPage />} />
           <Route path="/timetable" element={<TimetablePage />} />
