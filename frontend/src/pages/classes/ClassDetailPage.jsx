@@ -119,40 +119,37 @@ export default function ClassDetailPage() {
         </div>
 
         <div className="lg:col-span-2 space-y-4">
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex items-center justify-between mb-2">
+          <div className="rounded-lg border bg-card">
+            <div className="flex items-center justify-between px-4 py-3 border-b">
               <h2 className="text-sm font-medium">Subjects</h2>
-              <span className="text-xs text-muted-foreground">{subjects.length} subject(s)</span>
+              <span className="text-xs text-muted-foreground">{subjects.length}</span>
             </div>
             {subjects.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No subjects assigned.</p>
+              <p className="text-sm text-muted-foreground p-4">No subjects assigned.</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <ul className="divide-y">
                 {subjects.map((s) => (
-                  <span
-                    key={s._id}
-                    className="inline-flex items-center rounded-md border px-2.5 py-1 text-xs"
-                  >
-                    {s.name}
-                    {s.code ? <span className="ml-1.5 text-muted-foreground">{s.code}</span> : null}
-                  </span>
+                  <li key={s._id} className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-sm">{s.name}</span>
+                    <span className="text-xs text-muted-foreground">{s.code || '—'}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
 
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex items-center justify-between mb-2">
+          <div className="rounded-lg border bg-card">
+            <div className="flex items-center justify-between px-4 py-3 border-b">
               <h2 className="text-sm font-medium">Students</h2>
-              <span className="text-xs text-muted-foreground">{students.length} student(s)</span>
+              <span className="text-xs text-muted-foreground">{students.length}</span>
             </div>
             {students.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No students in this class.</p>
+              <p className="text-sm text-muted-foreground p-4">No students in this class.</p>
             ) : (
               <ul className="divide-y">
                 {students.map((s) => (
-                  <li key={s._id} className="flex items-center justify-between py-2 text-sm">
-                    <span className="font-medium">{s.name}</span>
+                  <li key={s._id} className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-sm">{s.name}</span>
                     <span className="text-xs text-muted-foreground">{s.email}</span>
                   </li>
                 ))}

@@ -1,4 +1,5 @@
 import Class from "../Models/Class.js"
+import User from "../Models/User.js"
 import { logActivity } from "../utils/activitiesLog.js"
 
 // CREATE A CLASS
@@ -81,7 +82,7 @@ export async function getClassById(req, res) {
       .populate("academicYear", "name")
       .populate("classTeacher", "name email")
       .populate("subjects", "name code")
-      .populate("students", "name email")
+      .lean()
 
     if (!cls) {
       return res.status(404).json({ message: "Class not found" })
@@ -95,7 +96,17 @@ export async function getClassById(req, res) {
       return res.status(403).json({ message: "Not authorized for this class" })
     }
 
-    res.json(cls)
+    // Students are sourced from User.studentClass (single source of truth),
+    // so we don't depend on Class.students being kept in sync.
+    const students = await User.find({
+      role: "student",
+      studentClass: cls._id,
+    })
+      .select("name email")
+      .sort({ name: 1 })
+      .lean()
+
+    res.json({ ...cls, students })
   } catch (error) {
     res.status(500).json({ message: "Server Error", error })
   }
